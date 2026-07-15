@@ -1,0 +1,474 @@
+================================================================================
+                    MERCADO IA - TUTORIAL COMPLETO
+================================================================================
+
+Criador: Joaquim Pedro de Morais Filho
+Versao: 1.0 (Fase 1)
+Arquivos: mercado.py | historico.csv | modelo.pth | MercadoIA.apk
+
+================================================================================
+1. O QUE E O MERCADO IA
+================================================================================
+
+O Mercado IA e uma ferramenta propria de analise de mercado baseada em:
+
+  - Fluxo (pressao compradora e vendedora)
+  - Liquidez
+  - Memoria historica
+  - Aprendizado continuo
+  - Probabilidades
+
+O sistema NAO depende principalmente de indicadores classicos (RSI, MACD, etc.).
+O objetivo e construir uma MEMORIA DE COMPORTAMENTO do mercado.
+
+Filosofia central:
+
+  NAO pergunta:  "Vai subir ou cair?"
+  PERGUNTA:      "O que normalmente acontece depois de uma situacao parecida?"
+
+A IA nao gera sinais absolutos. Trabalha com probabilidades.
+
+
+================================================================================
+2. ATIVOS SUPORTADOS (FASE 1)
+================================================================================
+
+FOREX:
+  - EURUSD
+  - USDCHF
+  - AUDUSD
+  - NZDUSD
+  - EURJPY
+
+CRIPTOMOEDAS:
+  - BTCUSDT
+  - ETHUSDT
+
+FUTURO (Fase 2/3):
+  - Ouro
+  - Indices
+  - Open Interest, liquidacoes, on-chain, noticias
+
+
+================================================================================
+3. ONDE ESTAO OS ARQUIVOS
+================================================================================
+
+VERSAO PC (Python):
+  C:\Users\franc\Downloads\MercadoIA\
+    mercado.py       -> Motor principal da IA
+    historico.csv    -> Memoria de eventos passados
+    modelo.pth       -> Rede neural treinada (criado apos treinar)
+    scaler.joblib    -> Normalizador de dados (criado apos treinar)
+    requirements.txt -> Dependencias Python
+    instalar.bat     -> Instalacao automatica no Windows
+
+VERSAO ANDROID (APK):
+  C:\Users\franc\Downloads\MercadoIA.apk
+
+CODIGO FONTE DO APP:
+  C:\Users\franc\Downloads\mercado-ia-android\
+
+
+================================================================================
+4. INSTALACAO - VERSAO PC (CMD)
+================================================================================
+
+OPCAO A - Automatica:
+  1. Abra o CMD
+  2. cd C:\Users\franc\Downloads\MercadoIA
+  3. instalar.bat
+
+OPCAO B - Manual:
+  mkdir MercadoIA
+  cd MercadoIA
+  python -m venv venv
+  venv\Scripts\activate
+  pip install pandas numpy torch MetaTrader5 ccxt scikit-learn joblib
+
+COMANDOS PRINCIPAIS:
+  python mercado.py analisar EURUSD     -> Analisa um ativo
+  python mercado.py bootstrap BTCUSDT   -> Cria memoria inicial + treina
+  python mercado.py treinar             -> Treina rede neural com historico
+  python mercado.py todos               -> Bootstrap todos + analise completa
+
+
+================================================================================
+5. INSTALACAO - VERSAO ANDROID (APK)
+================================================================================
+
+  1. Copie MercadoIA.apk para o celular
+  2. Ative "Fontes desconhecidas" nas configuracoes
+  3. Instale o APK
+  4. Abra o app "Mercado IA"
+  5. Conecte-se a internet (obrigatorio para buscar dados)
+
+BOTOES DO APP:
+  ANALISAR MERCADO        -> Analisa o ativo selecionado
+  APRENDER DO HISTORICO   -> Coleta candles e grava na memoria local
+  ANALISAR TODOS OS ATIVOS -> Analisa todos de uma vez
+
+
+================================================================================
+6. COMO USAR (PASSO A PASSO)
+================================================================================
+
+PRIMEIRA VEZ (importante):
+
+  Passo 1: Selecione um ativo (ex: BTCUSDT)
+  Passo 2: Toque em "APRENDER DO HISTORICO"
+           (O app baixa candles reais e grava eventos na memoria)
+  Passo 3: Toque em "ANALISAR MERCADO"
+  Passo 4: Leia o resultado (probabilidades, duracao, confianca)
+
+USO DIARIO:
+
+  1. Abra o app
+  2. Selecione o ativo
+  3. Analise
+  4. De tempos em tempos, use "APRENDER" novamente para atualizar memoria
+
+NO PC:
+
+  python mercado.py bootstrap BTCUSDT
+  python mercado.py analisar BTCUSDT
+
+
+================================================================================
+7. EXEMPLO DE SAIDA
+================================================================================
+
+EURUSD
+
+Compra: 43.0%
+Venda:  57.0%
+
+Continuacao: 74.0%
+Reversao:    26.0%
+Duracao provavel: 19 minutos
+Confianca: Alta
+
+Ocorrencias similares: 1200
+Metodo: hibrido
+
+INTERPRETACAO:
+
+  Compra 43% / Venda 57%
+    -> No momento, a pressao vendedora e maior que a compradora.
+
+  Continuacao 74% / Reversao 26%
+    -> Em situacoes parecidas no passado, o movimento COSTUMA continuar
+       na mesma direcao em 74% dos casos.
+
+  Duracao provavel: 19 minutos
+    -> Movimentos similares duraram em media 19 minutos.
+
+  Confianca: Alta
+    -> Ha muitas ocorrencias similares no historico (200+).
+
+  Metodo: hibrido
+    -> Combinou memoria historica + rede neural.
+
+
+================================================================================
+8. COMO A ANALISE FUNCIONA (DETALHADO)
+================================================================================
+
+A analise acontece em 5 etapas:
+
+--------------------------------------------------------------------------------
+ETAPA 1 - COLETA DE DADOS
+--------------------------------------------------------------------------------
+
+O sistema busca candles (velas) de 5 minutos:
+
+  PC - Cripto:     API ccxt + Binance
+  PC - Forex:      MetaTrader5 (se instalado e aberto)
+  APK - Cripto:    API Binance direta
+  APK - Forex:     Proxy via pares USDT (EURUSDT, AUDUSDT) ou fallback
+
+Dados coletados por candle:
+  - OHLC (Open, High, Low, Close)
+  - Tick Volume (Forex) ou Volume real (Cripto)
+  - Horario
+
+--------------------------------------------------------------------------------
+ETAPA 2 - EXTRACAO DE FEATURES (ENTRADAS DA IA)
+--------------------------------------------------------------------------------
+
+A partir dos candles, o sistema calcula 10 variaveis:
+
+  1. Pressao compradora (%)
+     -> Baseada em: corpo do candle, direcao, volume, velocidade positiva
+
+  2. Pressao vendedora (%)
+     -> Complemento da pressao compradora (soma = 100%)
+
+  3. Tick volume
+     -> Volume de ticks no candle atual
+
+  4. Volume real
+     -> Volume real (cripto) ou tick volume (forex)
+
+  5. Velocidade
+     -> Media movel dos retornos (ultimos 5 candles)
+     -> Mede a "velocidade" do preco
+
+  6. Aceleracao
+     -> Variacao da velocidade (derivada segunda)
+     -> Mede se o movimento esta acelerando ou desacelerando
+
+  7. Volatilidade
+     -> Desvio padrao dos retornos (ultimos 14 candles)
+
+  8. Liquidez
+     -> Media do volume nos ultimos 10 candles
+
+  9. Horario
+     -> Hora do dia (convertida em seno/cosseno para ciclicidade)
+
+  10. Distancia percorrida
+      -> Distancia do preco atual ate a media movel de 20 candles
+
+FORMULA SIMPLIFICADA DA PRESSAO:
+
+  bull = candle de alta (corpo / range total)
+  bear = candle de baixa
+  vol_norm = volume atual / media de volume
+
+  buy_pressure  = bull*0.6 + velocidade_positiva*10 + vol_norm*0.2
+  sell_pressure = bear*0.6 + velocidade_negativa*10 + vol_norm*0.2
+
+  Compra% = buy / (buy + sell) * 100
+
+--------------------------------------------------------------------------------
+ETAPA 3 - BUSCA NA MEMORIA HISTORICA
+--------------------------------------------------------------------------------
+
+O sistema compara o estado ATUAL com todos os eventos salvos em historico.csv.
+
+Metodo: Similaridade por cosseno (k-vizinhos mais proximos)
+
+  1. Converte estado atual em vetor de 10 numeros
+  2. Compara com cada evento passado do mesmo ativo
+  3. Seleciona os 50 mais parecidos
+  4. Calcula:
+     - % medio de continuacao
+     - % medio de reversao
+     - Duracao media em minutos
+     - Confianca baseada na quantidade de ocorrencias
+
+NIVEIS DE CONFIANCA:
+  Alta  -> 200+ ocorrencias similares
+  Media -> 50 a 199 ocorrencias
+  Baixa -> menos de 50 ocorrencias
+
+--------------------------------------------------------------------------------
+ETAPA 4 - REDE NEURAL
+--------------------------------------------------------------------------------
+
+Alem da memoria, uma rede neural (PyTorch no PC, Java no APK) aprende
+padroes mais complexos que a busca por similaridade nao captura.
+
+Arquitetura:
+  Entrada:  10 features
+  Camada 1: 64 neuronios + ReLU
+  Camada 2: 64 neuronios + ReLU
+  Saida:    4 valores (continuacao, reversao, duracao, confianca)
+
+Treinamento:
+  - Minimo 50 eventos no historico (PC) ou 20 (APK)
+  - Algoritmo Adam, 120 epocas (PC) ou 80 (APK)
+  - Salvo em modelo.pth (PC) ou modelo.json (APK)
+
+--------------------------------------------------------------------------------
+ETAPA 5 - RESULTADO HIBRIDO
+--------------------------------------------------------------------------------
+
+Quando memoria E rede neural estao disponiveis:
+
+  Se 100+ ocorrencias similares:
+    60% peso memoria + 40% peso rede neural
+  Se menos de 100:
+    40% peso memoria + 60% peso rede neural
+
+Se so memoria:     usa memoria_historica
+Se so rede neural: usa rede_neural
+Se nenhum:         usa fluxo_atual (estimativa basica pela pressao)
+
+METODOS POSSIVEIS NA SAIDA:
+  memoria_historica  -> Baseado so no historico
+  rede_neural        -> Baseado so na rede treinada
+  hibrido            -> Combinacao dos dois
+  fluxo_atual        -> Estimativa inicial (pouca memoria)
+
+
+================================================================================
+9. COMO A MEMORIA APRENDE (BOOTSTRAP)
+================================================================================
+
+Quando voce clica "APRENDER DO HISTORICO" ou roda "bootstrap":
+
+  1. Baixa ate 800 candles historicos
+  2. Para cada ponto no passado:
+     a. Calcula as features daquele momento
+     b. Olha o que aconteceu nos proximos 5 candles (futuro)
+     c. Define o resultado:
+        - CONTINUACAO: preco seguiu na direcao da pressao dominante
+        - REVERSAO:    preco foi na direcao oposta
+     d. Grava no historico.csv:
+        - Estado (compra%, venda%, volume, etc.)
+        - Resultado (continuacao ou reversao)
+        - Duracao em minutos
+        - Forca necessaria para reverter
+
+EXEMPLO DE REGISTRO NO historico.csv:
+
+  timestamp:     2026-06-22T10:30:00Z
+  asset:         BTCUSDT
+  buy_pressure:  45.2
+  sell_pressure: 54.8
+  outcome:       continuacao
+  duration_min:  23
+  reversal_force: 0.15
+  continuation:  1
+  reversal:      0
+
+Quanto mais voce usa "APRENDER", mais rica fica a memoria e mais precisa
+fica a analise.
+
+
+================================================================================
+10. FONTES DE DADOS POR ATIVO
+================================================================================
+
+ATIVO      | PC (com MT5)  | PC (sem MT5)  | APK Android
+-----------|---------------|---------------|------------------
+BTCUSDT    | Binance/ccxt  | Binance/ccxt  | Binance API (real)
+ETHUSDT    | Binance/ccxt  | Binance/ccxt  | Binance API (real)
+EURUSD     | MT5 real      | EURUSDT proxy | EURUSDT proxy (real)
+AUDUSD     | MT5 real      | AUDUSDT proxy | AUDUSDT proxy (real)
+USDCHF     | MT5 real      | Sintetico     | Sintetico*
+NZDUSD     | MT5 real      | Sintetico     | Sintetico*
+EURJPY     | MT5 real      | Sintetico     | Sintetico*
+
+* Sintetico = dados gerados para demonstracao quando nao ha API disponivel.
+  Para analise 100% real nesses pares, use o PC com MetaTrader5.
+
+
+================================================================================
+11. O QUE A IA NAO FAZ
+================================================================================
+
+  X Nao garante lucro ou previsao correta
+  X Nao le livro de ofertas (order book) - previsto Fase 3
+  X Nao analisa noticias ou sentimento - previsto Fase 3
+  X Nao substitui gestao de risco profissional
+  X Nao e aconselhamento financeiro
+  X Nao usa indicadores classicos como sinal principal
+  X Nao diz "compre" ou "venda" - so probabilidades
+
+
+================================================================================
+12. DICAS PARA MELHOR RESULTADO
+================================================================================
+
+  1. Sempre rode APRENDER antes da primeira analise
+  2. Use BTCUSDT ou ETHUSDT para dados 100% reais no celular
+  3. Repita APRENDER semanalmente para atualizar memoria
+  4. No PC, instale MetaTrader5 para Forex real
+  5. Quanto mais historico, maior a confianca
+  6. Confiança "Baixa" = poucos dados, use com cautela
+  7. Compare o mesmo ativo em horarios diferentes para ver evolucao
+  8. Use as probabilidades como CONTEXTO, nao como ordem de compra/venda
+
+
+================================================================================
+13. ESTRUTURA DE ARQUIVOS DO historico.csv
+================================================================================
+
+Colunas:
+  timestamp       - Data/hora do evento
+  asset           - Ativo (ex: BTCUSDT)
+  buy_pressure    - Pressao compradora (%)
+  sell_pressure   - Pressao vendedora (%)
+  tick_volume     - Volume de ticks
+  real_volume     - Volume real
+  velocity        - Velocidade do preco
+  acceleration    - Aceleracao
+  volatility      - Volatilidade
+  liquidity       - Liquidez media
+  hour            - Hora do dia (0-23)
+  distance        - Distancia da media movel
+  outcome         - continuacao ou reversao
+  duration_min    - Duracao do movimento (minutos)
+  reversal_force  - Forca necessaria para reverter
+  continuation    - 1 se continuou, 0 se nao
+  reversal        - 1 se reverteu, 0 se nao
+
+
+================================================================================
+14. FASES FUTURAS
+================================================================================
+
+FASE 2 (planejada):
+  - Dashboard visual no navegador
+  - Aprendizado continuo em background
+  - Graficos de probabilidade
+
+FASE 3 (planejada):
+  - Open Interest (interesse aberto)
+  - Liquidacoes
+  - Dados on-chain (blockchain)
+  - Noticias e sentimento
+  - Livro de ofertas (order book)
+  - Ouro e Indices
+
+
+================================================================================
+15. PERGUNTAS FREQUENTES
+================================================================================
+
+P: A analise e de verdade?
+R: Sim, usa dados reais da Binance (cripto) e calculos matematicos reais.
+   Mas e probabilistica, nao garante acerto.
+
+P: Preciso de internet?
+R: Sim, para buscar candles. A memoria fica salva no aparelho.
+
+P: Funciona offline?
+R: So para consultar memoria ja gravada. Analise nova precisa de internet.
+
+P: Posso usar para operar dinheiro real?
+R: A ferramenta fornece contexto probabilistico. Decisoes de risco sao suas.
+   Nunca opere sem gestao de risco e estudo proprio.
+
+P: Como sei se esta funcionando?
+R: Analise BTCUSDT duas vezes com 10 min de intervalo. Os numeros devem mudar.
+
+P: O que e "metodo: fluxo_atual"?
+R: Pouca memoria ainda. A IA usa so a pressao atual, confianca fica Baixa.
+   Rode APRENDER para melhorar.
+
+P: Onde fica a memoria no celular?
+R: Armazenamento interno privado do app (historico.csv + modelo.json).
+   Nao e visivel sem root.
+
+
+================================================================================
+16. SUPORTE E RECOMPILACAO
+================================================================================
+
+Recompilar APK:
+  powershell -ExecutionPolicy Bypass -File ^
+    "C:\Users\franc\Downloads\mercado-ia-android\build_apk.ps1"
+
+Reinstalar Python:
+  cd C:\Users\franc\Downloads\MercadoIA
+  instalar.bat
+
+Criador: Joaquim Pedro de Morais Filho | Mercado IA v1.0
+
+================================================================================
+                         FIM DO TUTORIAL
+================================================================================

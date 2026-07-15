@@ -1,0 +1,47 @@
+﻿# Build / Python
+__pycache__/
+*.py[cod]
+*.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+*.spec.bak
+
+# Virtual envs
+.venv/
+venv/
+ENV/
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Binaries / packages (use Releases)
+*.exe
+*.msi
+*.apk
+*.ipa
+*.iso
+*.img
+*.dll
+*.pyd
+
+# Large archives
+*.zip
+*.7z
+*.rar
+*.tar
+*.gz
+
+# Logs / local
+*.log
+otimizacao_log.txt
+RESULTADO_OTIMIZACAO.txt
+.tools/
